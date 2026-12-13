@@ -69,7 +69,7 @@
   .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--gray);font-size:13px;padding:40px;text-align:center}
   .empty .big{font-size:15px;color:var(--ink2);font-weight:600}
 
-  .dt-wrap{padding:0 0 96px}
+  .dt-wrap{padding:0 0 138px}
   .shots{height:210px;overflow:hidden;position:relative;background:var(--soft2)}
   .shots .track{display:flex;height:100%;transition:transform .28s ease}
   .shots .slide{min-width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:13px}
@@ -82,6 +82,19 @@
   .sec-h{font-size:13px;font-weight:700;margin:18px 0 8px;color:var(--ink)}
   .info{display:grid;grid-template-columns:78px 1fr;gap:8px 10px;font-size:13px;color:var(--ink2)}
   .info b{color:var(--gray);font-weight:400}
+  .acts-row{display:flex;gap:8px;margin:14px 0 0}
+  .acts-row button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font-size:12.5px;color:var(--ink2);cursor:pointer}
+  .acts-row button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .pub-row{display:flex;align-items:center;gap:10px;margin:16px 0 2px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .pub-row .av{width:32px;height:32px;border-radius:50%;background:var(--soft2);flex:0 0 auto}
+  .pub-row .nm{font-size:13.5px;font-weight:600}
+  .pub-row .sc{font-size:11.5px;color:var(--gray);margin-top:2px}
+  .pub-row .follow{margin-left:auto;border:1px solid var(--ink);background:#fff;color:var(--ink);border-radius:14px;padding:6px 13px;font-size:12px;cursor:pointer}
+  .pub-row .follow.on{background:var(--ink);color:#fff}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;padding:16px}
+  .stat{background:var(--soft);border-radius:12px;padding:12px 10px;text-align:center}
+  .stat b{display:block;font-size:17px;font-weight:800;margin-bottom:3px}
+  .stat span{font-size:11px;color:var(--gray)}
   .helpful{margin:14px 0 0;display:flex;align-items:center;gap:8px}
   .helpful button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:7px 14px;font-size:12.5px;color:var(--ink2);cursor:pointer}
   .helpful button.done{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -193,10 +206,17 @@
             <b>适合谁</b><span id="dtWho">—</span>
             <b>商店</b><span id="dtStore">—</span>
           </div>
-          <div class="helpful">
-            <button id="helpBtn" onclick="helpful()">有帮助</button>
-            <span style="font-size:11.5px;color:#9a9a9a" id="helpCount">1,204 人觉得有帮助</span>
+          <div class="pub-row">
+            <div class="av"></div>
+            <div><div class="nm" id="dtBy">—</div><div class="sc" id="dtBySub">发布者</div></div>
+            <button class="follow" id="followBtn" onclick="toggleFollow()">关注</button>
           </div>
+          <div class="acts-row">
+            <button id="helpBtn" onclick="helpful()">有帮助</button>
+            <button id="favBtn" onclick="toggleFav()">收藏</button>
+            <button onclick="reportCur()">举报</button>
+          </div>
+          <div style="font-size:11.5px;color:#9a9a9a;margin-top:8px" id="helpCount">1,204 人觉得有帮助</div>
           <div class="sec-h" style="display:flex;align-items:center">评论 <span style="margin-left:auto;font-size:12px;font-weight:500;color:var(--gray);cursor:pointer" onclick="wantComment()">写评论</span></div>
           <div id="cmts"></div>
         </div>
@@ -270,15 +290,21 @@
         <div><div class="n" id="meName">阿然</div><div class="s" id="meSub">发布者 · 已发布 9 条</div></div>
       </div>
       <div class="list">
-        <div class="row" onclick="toast('我的内容就是下面这一块，按四栏分类')">我的内容<span class="arrow">›</span></div>
-        <div class="row" onclick="toast('曝光数据首期只做汇总：曝光、点击、跳转、点击率、跳转率')">曝光数据<span class="arrow">›</span></div>
-        <div class="row" onclick="toast('收藏按收藏时间倒序')">我的收藏<span class="arrow">›</span></div>
-        <div class="row" onclick="toast('关注列表显示发布者与其内容数')">我的关注<span class="arrow">›</span></div>
-        <div class="row" onclick="logout()">账号设置 · 退出登录<span class="arrow">›</span></div>
+        <div class="row" onclick="openSub('content')">我的内容<span class="arrow">›</span></div>
+        <div class="row" onclick="openSub('stats')">曝光数据<span class="arrow">›</span></div>
+        <div class="row" onclick="openSub('fav')">我的收藏<span class="arrow">›</span></div>
+        <div class="row" onclick="openSub('follow')">我的关注<span class="arrow">›</span></div>
+        <div class="row" onclick="openSub('setting')">账号设置<span class="arrow">›</span></div>
       </div>
-      <div class="tabs4" id="t4"></div>
-      <div id="mineList" style="padding-bottom:24px"></div>
+      <div class="pad" style="padding-top:18px">
+        <div style="font-size:12.5px;color:var(--gray);line-height:1.7">已上架的内容会显示曝光与跳转数据；未通过的内容会写原因。</div>
+      </div>
     </div>
+  </section>
+
+  <section class="screen" id="s-sub">
+    <div class="navbar"><div class="back" onclick="show('mine')">‹</div><div class="title" id="subTitle">我的内容</div></div>
+    <div class="body" id="subBody"></div>
   </section>
 
   <div class="mask" id="mLogin">
@@ -341,7 +367,27 @@ const GAMES = [
 const TYPES = ["动作","解谜","叙事","生存","合作","像素"];
 const REASONS = ["内容与游戏不符","疑似广告或引流","抄袭或盗用他人内容","含有不适宜内容","商店链接打不开或跳错","其他"];
 
-let state = {logged:false, user:"阿然", feed:0, picked:null, helpful:false};
+let state = {logged:false, user:"阿然", feed:0, picked:null, helpful:false,
+  fav:new Set(), follow:new Set(),
+  my:[{t:"夜班便利店",st:"已上架",exp:1204,clk:96,jump:41},
+      {t:"楼梯间",st:"已上架",exp:862,clk:71,jump:30},
+      {t:"第四层",st:"审核中"},{t:"井",st:"审核中"},
+      {t:"回声",st:"未通过",why:"商店链接打不开，请换一条"},
+      {t:"雪线",st:"已上架",exp:640,clk:52,jump:19}]};
+const LS = 'playfeed_v1';
+function saveLS(){
+  try{ localStorage.setItem(LS, JSON.stringify({fav:[...state.fav], follow:[...state.follow],
+    my:state.my, draft:draft})); }catch(e){}
+}
+function loadLS(){
+  try{
+    const raw = localStorage.getItem(LS); if(!raw) return; const o = JSON.parse(raw);
+    if(o.fav) state.fav = new Set(o.fav);
+    if(o.follow) state.follow = new Set(o.follow);
+    if(Array.isArray(o.my) && o.my.length) state.my = o.my;
+    if(o.draft) draft = o.draft;
+  }catch(e){}
+}
 let draft = {};
 const $ = id => document.getElementById(id);
 
@@ -475,6 +521,9 @@ function openDetail(id){
   $('dtWho').textContent=curGame.who;
   $('dtStore').textContent=curGame.store;
   $('helpBtn').classList.remove('done'); $('helpBtn').textContent='有帮助';
+  $('dtBy').textContent = curGame.by;
+  $('dtBySub').textContent = '发布者 · ' + state.my.filter(x=>x.st!=='已下架').length + ' 条内容';
+  refreshFavBtn(); refreshFollowBtn();
   const track=$('track'); track.innerHTML='';
   for(let i=1;i<=3;i++){
     const d=document.createElement('div'); d.className='slide';
@@ -495,6 +544,37 @@ $('shots').addEventListener('click', ()=>{
   $('track').style.transform=`translateX(-${shotIdx*100}%)`;
   [...$('dots').children].forEach((b,i)=>b.className = i===shotIdx?'on':'');
 });
+function refreshFavBtn(){
+  const b = $('favBtn'); if(!b) return;
+  const on = curGame && state.fav.has(String(curGame.id));
+  b.classList.toggle('on', !!on);
+  b.textContent = on ? '已收藏' : '收藏';
+}
+function refreshFollowBtn(){
+  const b = $('followBtn'); if(!b) return;
+  const on = curGame && state.follow.has(curGame.by);
+  b.classList.toggle('on', !!on);
+  b.textContent = on ? '已关注' : '关注';
+}
+function toggleFav(){
+  if(!state.logged){ openMask('mLogin'); return; }
+  const id = String(curGame.id);
+  if(state.fav.has(id)){ state.fav.delete(id); toast('已取消收藏'); }
+  else { state.fav.add(id); toast('已收藏，在「我的收藏」里能翻到'); }
+  refreshFavBtn(); saveLS();
+}
+function toggleFollow(){
+  if(!state.logged){ openMask('mLogin'); return; }
+  const who = curGame.by;
+  if(state.follow.has(who)){ state.follow.delete(who); toast('已取消关注'); }
+  else { state.follow.add(who); toast('已关注 ' + who); }
+  refreshFollowBtn(); saveLS();
+}
+function reportCur(){
+  if(!state.logged){ openMask('mLogin'); return; }
+  report();
+}
+
 function helpful(){
   if(state.helpful){ toast('同一条内容只记一次'); return; }
   state.helpful=true;
@@ -552,17 +632,18 @@ function submitPublish(){
   if(!h){ toast('请填写玩法说明'); return; }
   if(!ty){ toast('请至少选一个类型'); return; }
   if(!tm||!w||!st){ toast('游戏信息还有没填的'); return; }
-  draft={};
+  state.my.unshift({t:t, st:'审核中'});
+  draft={}; saveLS();
   ['pTitle','pOne','pHow','pTime','pWho','pStore'].forEach(id=>$(id).value='');
   show('discover'); toast('已提交，进入审核队列');
 }
 function leavePublish(){
   if($('pTitle').value.trim()){
-    draft={title:$('pTitle').value, one:$('pOne').value, how:$('pHow').value};
+    draft={title:$('pTitle').value, one:$('pOne').value, how:$('pHow').value}; saveLS();
     openMask('mDraft');
   } else show('discover');
 }
-function clearDraft(){ draft={}; ['pTitle','pOne','pHow'].forEach(id=>$(id).value=''); }
+function clearDraft(){ draft={}; saveLS(); ['pTitle','pOne','pHow'].forEach(id=>$(id).value=''); }
 
 function openMask(id){ $(id).classList.add('on'); }
 function closeMask(id){ $(id).classList.remove('on'); }
@@ -595,28 +676,108 @@ function doRegister(){
 }
 function goMine(){
   if(!state.logged){ state.logged=true; toast('原型演示：按已登录状态进入'); }
-  renderMine('审核中'); show('mine');
+  $('meName').textContent = state.user;
+  $('meSub').textContent = '发布者 · 已发布 ' + state.my.length + ' 条';
+  show('mine');
 }
-function renderMine(tab){
-  const t4=$('t4'); t4.innerHTML='';
-  [['审核中',3],['已上架',5],['未通过',1],['已下架',0]].forEach(([n,c])=>{
-    const b=document.createElement('b'); b.textContent=`${n} ${c}`;
-    if(n===tab) b.className='on';
-    b.onclick=()=>renderMine(n);
-    t4.appendChild(b);
+
+const SUB_TITLE = {content:'我的内容', stats:'曝光数据', fav:'我的收藏', follow:'我的关注', setting:'账号设置'};
+function openSub(kind){
+  if(!state.logged){ openMask('mLogin'); return; }
+  $('subTitle').textContent = SUB_TITLE[kind] || '';
+  const box = $('subBody'); box.innerHTML = ''; box.scrollTop = 0;
+  ({content:renderContent, stats:renderStats, fav:renderFav, follow:renderFollow, setting:renderSetting})[kind](box);
+  show('sub');
+}
+function renderContent(box, tab){
+  tab = tab || '审核中';
+  const tabs = ['审核中','已上架','未通过','已下架'];
+  const bar = document.createElement('div');
+  bar.className = 'tabs4';
+  tabs.forEach(t=>{
+    const b = document.createElement('b'); b.textContent = t;
+    if(t === tab) b.className = 'on';
+    b.onclick = ()=>{ box.innerHTML=''; renderContent(box, t); };
+    bar.appendChild(b);
   });
-  const items={
-    '审核中':[['第四层','8 小时前提交 · 审核中'],['井','1 天前提交 · 审核中'],['塔顶','2 天前提交 · 审核中']],
-    '已上架':[['夜班便利店','曝光 1,204 · 点击 96 · 跳转 41'],['楼梯间','曝光 862 · 点击 71 · 跳转 30'],['雪线','曝光 640 · 点击 52 · 跳转 19'],['晚班公交','曝光 512 · 点击 40 · 跳转 12'],['冬泳','曝光 388 · 点击 26 · 跳转 9']],
-    '未通过':[['回声','原因：商店链接打不开，请换一条']],
-    '已下架':[]
-  }[tab]||[];
-  const box=$('mineList');
-  if(!items.length){
-    box.innerHTML='<div class="empty" style="position:static;padding:52px 20px"><div class="big">这一栏是空的</div><div>上架后的内容会出现在这里</div></div>';
+  box.appendChild(bar);
+  const list = state.my.filter(x => x.st === tab);
+  if(!list.length){
+    box.insertAdjacentHTML('beforeend', '<div class="empty" style="position:static;padding:56px 20px"><div class="big">这一栏是空的</div><div>内容状态变化后会出现在这里</div></div>');
     return;
   }
-  box.innerHTML = items.map(([n,m])=>`<div class="item"><div class="th"></div><div><div class="t">${n}</div><div class="m">${m}</div></div></div>`).join('');
+  list.forEach(x=>{
+    const row = document.createElement('div');
+    row.className = 'item';
+    const sub = x.st === '已上架'
+      ? `曝光 ${x.exp} · 点击 ${x.clk} · 跳转 ${x.jump}`
+      : (x.st === '未通过' ? '原因：' + (x.why || '不符合内容规范') : (x.st === '审核中' ? '审核中，通常 24 小时内出结果' : '已下架'));
+    row.innerHTML = `<div class="th"></div><div><div class="t">${x.t}</div><div class="m">${x.st} · ${sub}</div></div>`;
+    row.onclick = ()=>toast(x.st === '已上架' ? `曝光 ${x.exp}，点击率 ${(x.clk/x.exp*100).toFixed(1)}%，跳转率 ${(x.jump/x.clk*100).toFixed(1)}%` : '只有已上架的内容有曝光数据');
+    box.appendChild(row);
+  });
+}
+function renderStats(box){
+  const on = state.my.filter(x=>x.st==='已上架');
+  const sum = on.reduce((a,x)=>({exp:a.exp+x.exp, clk:a.clk+x.clk, jump:a.jump+x.jump}), {exp:0,clk:0,jump:0});
+  const rate = (a,b)=> b ? (a/b*100).toFixed(1) + '%' : '—';
+  const g = document.createElement('div');
+  g.className = 'stat-grid';
+  g.innerHTML = `<div class="stat"><b>${sum.exp}</b><span>曝光</span></div>
+    <div class="stat"><b>${sum.clk}</b><span>点击</span></div>
+    <div class="stat"><b>${sum.jump}</b><span>跳转</span></div>
+    <div class="stat"><b>${rate(sum.clk, sum.exp)}</b><span>点击率</span></div>
+    <div class="stat"><b>${rate(sum.jump, sum.clk)}</b><span>跳转率</span></div>
+    <div class="stat"><b>${on.length}</b><span>已上架</span></div>`;
+  box.appendChild(g);
+  const h = document.createElement('div');
+  h.style.cssText = 'padding:0 16px 10px;font-size:12px;color:var(--gray)';
+  h.textContent = '首期只做汇总：曝光、点击、跳转、点击率、跳转率。分日趋势在 v1.3。';
+  box.appendChild(h);
+  on.forEach(x=>{
+    const row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = `<div class="th"></div><div><div class="t">${x.t}</div>
+      <div class="m">曝光 ${x.exp} · 点击 ${x.clk} · 跳转 ${x.jump} · 点击率 ${(x.clk/x.exp*100).toFixed(1)}%</div></div>`;
+    box.appendChild(row);
+  });
+}
+function renderFav(box){
+  const list = GAMES.filter(g=>state.fav.has(String(g.id)));
+  if(!list.length){
+    box.innerHTML = '<div class="empty" style="position:static;padding:64px 24px"><div class="big">还没有收藏</div><div>在详情页点「收藏」，内容会按收藏时间倒序放在这里</div></div>';
+    return;
+  }
+  list.forEach(g=>{
+    const row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = `<div class="th"></div><div><div class="t">${g.t}</div><div class="m">${g.tags[0]} · ${g.tags[1]} · ${g.by}</div></div>`;
+    row.onclick = ()=>openDetail(g.id);
+    box.appendChild(row);
+  });
+}
+function renderFollow(box){
+  const names = [...state.follow];
+  if(!names.length){
+    box.innerHTML = '<div class="empty" style="position:static;padding:64px 24px"><div class="big">还没有关注</div><div>在详情页点「关注」，发布者会出现在这里</div></div>';
+    return;
+  }
+  names.forEach(n=>{
+    const n2 = GAMES.filter(g=>g.by===n).length;
+    const row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = `<div class="th" style="border-radius:50%;width:44px;height:44px"></div><div><div class="t">${n}</div><div class="m">${n2} 条内容</div></div>`;
+    row.onclick = ()=>toast('发布者主页首期不做，先看内容列表');
+    box.appendChild(row);
+  });
+}
+function renderSetting(box){
+  box.innerHTML = '';
+  [['版本','v1.0'],['原型说明','静态页面 + 前端状态，没有后端；刷新后收藏/关注保留在本机'],['清理本机演示数据','清空收藏、关注和草稿']].forEach(([k,v])=>{
+    const row = document.createElement('div'); row.className = 'row';
+    row.innerHTML = `${k}<span style="margin-left:auto;color:var(--gray);font-size:12.5px">${v}</span>`;
+    if(k === '清理本机演示数据') row.onclick = ()=>{ state.fav.clear(); state.follow.clear(); draft={}; saveLS(); toast('已清空本机演示数据'); };
+    box.appendChild(row);
+  });
+  const out = document.createElement('div'); out.className = 'row'; out.textContent = '退出登录';
+  out.onclick = logout; box.appendChild(out);
 }
 function logout(){ state.logged=false; show('discover'); toast('已退出登录'); }
 
@@ -679,6 +840,7 @@ document.querySelectorAll('.body').forEach(attachSbar);
 const _show = show;
 show = function(name){ _show(name); const b = document.querySelector('#s-' + name + ' .body'); if(b && b._layoutSbar) { setTimeout(b._layoutSbar, 30); } };
 
+loadLS();
 renderFeed();
 </script>
 </body>
