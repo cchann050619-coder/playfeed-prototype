@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1, maximum-scale=1">
+<title>PlayFeed 原型 v1.0</title>
+<style>
+  :root{
+    --ink:#141414; --ink2:#3d3d3d; --gray:#8a8a8a; --line:#e8e8e8;
+    --bg:#ffffff; --soft:#f5f5f4; --soft2:#efefee;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#d9d9d6;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+  body{display:flex;justify-content:center;align-items:flex-start;min-height:100vh;padding:0}
+  .phone{position:relative;width:390px;height:844px;background:var(--bg);overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+  @media (min-width:520px){ .phone{margin:24px 0;border-radius:26px} }
+
+  .statusbar{position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:12px;font-weight:600;color:var(--ink);z-index:9;pointer-events:none}
+  .statusbar .right{display:flex;gap:5px;align-items:center}
+  .bat{width:22px;height:11px;border:1.5px solid var(--ink);border-radius:3px;position:relative}
+  .bat:after{content:"";position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:13px;background:var(--ink);border-radius:1px}
+
+  .screen{position:absolute;inset:0;padding-top:34px;display:none;flex-direction:column;background:var(--bg)}
+  .screen.on{display:flex}
+
+  .navbar{flex:0 0 auto;height:52px;display:flex;align-items:center;padding:0 16px;gap:12px;border-bottom:1px solid var(--line);background:var(--bg);position:relative;z-index:3}
+  .navbar .back{width:auto;white-space:nowrap;font-size:20px;line-height:1;color:var(--ink);cursor:pointer}
+  .navbar .title{font-size:17px;font-weight:700;letter-spacing:.2px}
+  .navbar .right{margin-left:auto;font-size:14px;color:var(--ink2);cursor:pointer}
+  .tabs{display:flex;gap:18px;align-items:baseline}
+  .tabs .tab{font-size:19px;font-weight:600;color:#b3b3b3;cursor:pointer}
+  .tabs .tab.active{color:var(--ink);font-weight:800}
+
+  .body{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch}
+  .body::-webkit-scrollbar{width:0}
+
+  .ver{position:absolute;right:102px;top:9px;font-size:9.5px;color:#b9b9b9;letter-spacing:.4px;z-index:8;pointer-events:none}
+
+  .searchrow{padding:10px 16px 6px}
+  .search{height:36px;border-radius:18px;background:var(--soft);display:flex;align-items:center;padding:0 14px;color:#a0a0a0;font-size:13px}
+  .search .ph{opacity:.9}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 14px 90px}
+  .card{background:var(--bg);border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column}
+  .card:active{transform:scale(.985)}
+  .cover{height:132px;position:relative}
+  .cover .tagline{position:absolute;left:8px;bottom:8px;font-size:10px;color:#fff;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:8px}
+  .card .meta{padding:9px 10px 11px}
+  .card .name{font-size:14px;font-weight:700;margin-bottom:4px;line-height:1.25}
+  .card .desc{font-size:12px;color:var(--ink2);line-height:1.45;height:34px;overflow:hidden}
+  .card .by{margin-top:7px;font-size:11px;color:var(--gray);display:flex;justify-content:space-between}
+
+  .pullhint{text-align:center;font-size:11px;color:#b0b0b0;padding:6px 0 2px}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--gray);font-size:13px;padding:40px;text-align:center}
+  .empty .big{font-size:15px;color:var(--ink2);font-weight:600}
+
+  .dt-wrap{padding:0 0 96px}
+  .shots{height:210px;overflow:hidden;position:relative;background:var(--soft2)}
+  .shots .track{display:flex;height:100%;transition:transform .28s ease}
+  .shots .slide{min-width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .dots{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:5px}
+  .dots i{width:5px;height:5px;border-radius:50%;background:rgba(0,0,0,.18)}
+  .dots i.on{background:rgba(0,0,0,.55)}
+  .pad{padding:16px}
+  .h1{font-size:19px;font-weight:800;margin:0 0 6px}
+  .sub{font-size:13px;color:var(--ink2);line-height:1.6}
+  .sec-h{font-size:13px;font-weight:700;margin:18px 0 8px;color:var(--ink)}
+  .info{display:grid;grid-template-columns:78px 1fr;gap:8px 10px;font-size:13px;color:var(--ink2)}
+  .info b{color:var(--gray);font-weight:400}
+  .helpful{margin:14px 0 0;display:flex;align-items:center;gap:8px}
+  .helpful button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:7px 14px;font-size:12.5px;color:var(--ink2);cursor:pointer}
+  .helpful button.done{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .cmt{display:flex;gap:9px;padding:11px 0;border-top:1px solid var(--line)}
+  .avatar{width:28px;height:28px;border-radius:50%;background:var(--soft2);flex:0 0 auto}
+  .cmt .who{font-size:12px;color:var(--gray)}
+  .cmt .txt{font-size:13px;color:var(--ink2);line-height:1.5;margin-top:2px}
+  .bottom-bar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 20px;background:linear-gradient(#fff0,#fff 40%);border-top:1px solid var(--line);z-index:4}
+  .btn{width:100%;height:48px;border-radius:12px;border:0;background:var(--ink);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn:active{opacity:.9}
+  .btn:disabled{background:#c9c9c9}
+
+  .field{margin-bottom:14px}
+  .label{font-size:12.5px;color:var(--ink2);margin-bottom:6px;font-weight:600}
+  .label i{color:#c0392b;font-style:normal;margin-left:2px}
+  input[type=text],input[type=password],textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;outline:none}
+  input:focus,textarea:focus,select:focus{border-color:var(--ink2)}
+  textarea{resize:none;line-height:1.55}
+  .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .slot{aspect-ratio:1/1;border:1px dashed #d0d0ce;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#bdbdbd;font-size:22px;cursor:pointer}
+  .slot.filled{border-style:solid;color:transparent;background:linear-gradient(140deg,#2a2a2a,#565656)}
+  .hint{font-size:11.5px;color:var(--gray);margin-top:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{border:1px solid var(--line);border-radius:14px;padding:7px 12px;font-size:12.5px;color:var(--ink2);cursor:pointer;background:#fff}
+  .chip.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  .auth{padding:46px 26px}
+  .auth .logo{width:58px;height:58px;border-radius:16px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;letter-spacing:.5px;margin-bottom:20px}
+  .auth h2{font-size:22px;margin:0 0 6px}
+  .auth p.tip{font-size:13px;color:var(--gray);margin:0 0 22px}
+  .link{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .code-row{display:flex;gap:8px}
+  .code-row input{flex:1}
+  .code-btn{flex:0 0 112px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:12.5px;color:var(--ink2);cursor:pointer}
+  .code-btn:disabled{color:#bdbdbd}
+
+  .me-head{display:flex;align-items:center;gap:12px;padding:18px 16px 14px}
+  .me-head .av{width:54px;height:54px;border-radius:50%;background:var(--soft2)}
+  .me-head .n{font-size:17px;font-weight:800}
+  .me-head .s{font-size:12px;color:var(--gray);margin-top:3px}
+  .list{border-top:1px solid var(--line)}
+  .row{display:flex;align-items:center;padding:15px 16px;border-bottom:1px solid var(--line);font-size:14.5px;cursor:pointer}
+  .row .arrow{margin-left:auto;color:#c4c4c4;font-size:16px}
+  .tabs4{display:flex;gap:8px;padding:14px 16px 4px}
+  .tabs4 b{flex:1;text-align:center;font-size:12px;font-weight:600;color:var(--ink2);background:var(--soft);border-radius:9px;padding:9px 0;cursor:pointer}
+  .tabs4 b.on{background:var(--ink);color:#fff}
+  .item{display:flex;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .item .th{width:56px;height:46px;border-radius:8px;background:var(--soft2);flex:0 0 auto}
+  .item .t{font-size:13.5px;font-weight:600}
+  .item .m{font-size:11.5px;color:var(--gray);margin-top:6px}
+
+  .mask{position:absolute;inset:0;background:rgba(20,20,20,.42);display:none;align-items:center;justify-content:center;z-index:20;padding:24px}
+  .mask.on{display:flex}
+  .dialog{width:100%;background:#fff;border-radius:18px;padding:22px 20px;text-align:center}
+  .dialog h3{margin:0 0 8px;font-size:16.5px}
+  .dialog p{margin:0 0 18px;font-size:13px;color:var(--ink2);line-height:1.6}
+  .dialog .acts{display:flex;flex-direction:column;gap:9px}
+  .sheet{visibility:hidden;position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:18px 18px 22px;transform:translateY(102%);transition:transform .26s ease;z-index:21;max-height:78%;overflow:auto}
+  .sheet.on{visibility:visible;transform:translateY(0)}
+  .sheet .sh-head{display:flex;align-items:center;margin-bottom:14px}
+  .sheet .sh-head b{font-size:15.5px}
+  .sheet .x{margin-left:auto;width:26px;height:26px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--ink2);cursor:pointer;font-size:13px}
+  .opt{display:flex;align-items:center;gap:10px;padding:11px 2px;font-size:13.5px;color:var(--ink2);cursor:pointer}
+  .opt .dot{width:17px;height:17px;border-radius:50%;border:1.5px solid #cfcfcd;flex:0 0 auto;position:relative}
+  .opt.sel .dot{border-color:var(--ink)}
+  .opt.sel .dot:after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--ink)}
+
+  .toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(8px);background:rgba(20,20,20,.9);color:#fff;font-size:13px;padding:10px 16px;border-radius:10px;opacity:0;transition:.22s;z-index:30;pointer-events:none;max-width:300px;text-align:center;line-height:1.45}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="statusbar"><span>9:41</span><span class="right"><span>▮▮▮</span><span class="bat"></span></span></div>
+  <div class="ver" id="ver">v1.0</div>
+
+  <section class="screen on" id="s-discover">
+    <div class="navbar">
+      <div class="tabs"><span class="tab active" onclick="show('discover')">发现</span><span class="tab" onclick="goMine()">我的</span></div>
+      <div class="right" onclick="goPublish()">发一条</div>
+    </div>
+    <div class="body" id="feedBody">
+      <div class="searchrow"><div class="search" onclick="toast('搜索和分类筛选首期不做，位置已经留出来')"><span class="ph">搜索（首期不做）</span></div></div>
+      <div class="pullhint" id="pullhint" onclick="reshuffle()">下拉换一批</div>
+      <div class="grid" id="grid"></div>
+      <div id="feedEmpty" class="empty" style="display:none">
+        <div class="big">这一批刷完了</div>
+        <div>下拉换一批，换掉的内容这次不再出现</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="s-detail">
+    <div class="navbar"><div class="back" onclick="show('discover')">‹</div><div class="title" id="dtTitle">内容详情</div></div>
+    <div class="body">
+      <div class="dt-wrap">
+        <div class="shots" id="shots"><div class="track" id="track"></div><div class="dots" id="dots"></div></div>
+        <div class="pad">
+          <h1 class="h1" id="dtName">—</h1>
+          <div class="sub" id="dtDesc">—</div>
+          <div class="sec-h">玩法说明</div>
+          <div class="sub" id="dtHow">—</div>
+          <div class="sec-h">游戏信息</div>
+          <div class="info">
+            <b>类型</b><span id="dtType">—</span>
+            <b>时长</b><span id="dtTime">—</span>
+            <b>适合谁</b><span id="dtWho">—</span>
+            <b>商店</b><span id="dtStore">—</span>
+          </div>
+          <div class="helpful">
+            <button id="helpBtn" onclick="helpful()">有帮助</button>
+            <span style="font-size:11.5px;color:#9a9a9a" id="helpCount">1,204 人觉得有帮助</span>
+          </div>
+          <div class="sec-h" style="display:flex;align-items:center">评论 <span style="margin-left:auto;font-size:12px;font-weight:500;color:var(--gray);cursor:pointer" onclick="wantComment()">写评论</span></div>
+          <div id="cmts"></div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-bar"><button class="btn" onclick="goDownload()">去下载</button></div>
+  </section>
+
+  <section class="screen" id="s-publish">
+    <div class="navbar">
+      <div class="back" onclick="leavePublish()">取消</div>
+      <div class="title" style="position:absolute;left:50%;transform:translateX(-50%)">发一条</div>
+    </div>
+    <div class="body">
+      <div class="pad" style="padding-bottom:110px">
+        <div class="label" style="font-size:14px;color:var(--ink);margin:4px 0 12px">内容</div>
+        <div class="field"><div class="label">标题<i>*</i></div><input type="text" id="pTitle" maxlength="30" placeholder="4 至 30 字"></div>
+        <div class="field"><div class="label">一句话介绍<i>*</i></div><input type="text" id="pOne" maxlength="50" placeholder="不超过 50 字"></div>
+        <div class="field"><div class="label">玩法说明<i>*</i></div><textarea id="pHow" rows="4" maxlength="500" placeholder="不超过 500 字"></textarea></div>
+
+        <div class="label" style="font-size:14px;color:var(--ink);margin:20px 0 10px">截图（1 至 6 张）</div>
+        <div class="slots" id="slots"></div>
+        <div class="hint">jpg / png / webp，单张不超过 5MB</div>
+
+        <div class="label" style="font-size:14px;color:var(--ink);margin:20px 0 10px">游戏信息</div>
+        <div class="field"><div class="label">类型<i>*</i></div><div class="chips" id="chips"></div></div>
+        <div class="field"><div class="label">时长<i>*</i></div><input type="text" id="pTime" placeholder="例如 30 分钟"></div>
+        <div class="field"><div class="label">适合谁<i>*</i></div><input type="text" id="pWho" placeholder="例如 喜欢慢节奏叙事的人"></div>
+        <div class="field"><div class="label">商店链接<i>*</i></div><input type="text" id="pStore" placeholder="https://"></div>
+      </div>
+    </div>
+    <div class="bottom-bar"><button class="btn" onclick="submitPublish()">提交审核</button></div>
+  </section>
+
+  <section class="screen" id="s-login">
+    <div class="navbar"><div class="back" onclick="show('discover')">‹</div></div>
+    <div class="auth">
+      <div class="logo">PF</div>
+      <h2>登录</h2>
+      <p class="tip">登录后才能发布、评论、收藏和关注</p>
+      <div class="field"><div class="label">手机号</div><input type="text" id="lPhone" maxlength="11" placeholder="11 位手机号"></div>
+      <div class="field"><div class="label">密码</div><input type="password" id="lPwd" placeholder="6 至 16 位"></div>
+      <button class="btn" style="margin-top:6px" onclick="doLogin()">登录</button>
+      <p style="text-align:center;font-size:13px;color:var(--gray);margin-top:18px">还没有账号？<span class="link" onclick="show('register')">去注册</span></p>
+      <p style="text-align:center;font-size:12px;color:#b5b5b5;margin-top:26px">原型演示：任意 11 位手机号 + 6 位以上密码即可登录</p>
+    </div>
+  </section>
+
+  <section class="screen" id="s-register">
+    <div class="navbar"><div class="back" onclick="show('login')">‹</div></div>
+    <div class="auth" style="padding-top:36px">
+      <h2>注册</h2>
+      <p class="tip">三步：手机号、验证码、设置密码</p>
+      <div class="field"><div class="label">手机号</div><input type="text" id="rPhone" maxlength="11" placeholder="11 位手机号"></div>
+      <div class="field"><div class="label">验证码</div>
+        <div class="code-row"><input type="text" id="rCode" maxlength="6" placeholder="6 位验证码"><button class="code-btn" id="codeBtn" onclick="sendCode()">获取验证码</button></div>
+      </div>
+      <div class="field"><div class="label">设置密码</div><input type="password" id="rPwd" placeholder="6 至 16 位数字或字母"></div>
+      <button class="btn" style="margin-top:6px" onclick="doRegister()">注册</button>
+      <p style="text-align:center;font-size:12px;color:#b5b5b5;margin-top:24px">原型演示：验证码随便填 6 位</p>
+    </div>
+  </section>
+
+  <section class="screen" id="s-mine">
+    <div class="navbar">
+      <div class="tabs"><span class="tab" onclick="show('discover')">发现</span><span class="tab active">我的</span></div>
+    </div>
+    <div class="body">
+      <div class="me-head">
+        <div class="av"></div>
+        <div><div class="n" id="meName">阿然</div><div class="s" id="meSub">发布者 · 已发布 9 条</div></div>
+      </div>
+      <div class="list">
+        <div class="row" onclick="toast('我的内容就是下面这一块，按四栏分类')">我的内容<span class="arrow">›</span></div>
+        <div class="row" onclick="toast('曝光数据首期只做汇总：曝光、点击、跳转、点击率、跳转率')">曝光数据<span class="arrow">›</span></div>
+        <div class="row" onclick="toast('收藏按收藏时间倒序')">我的收藏<span class="arrow">›</span></div>
+        <div class="row" onclick="toast('关注列表显示发布者与其内容数')">我的关注<span class="arrow">›</span></div>
+        <div class="row" onclick="logout()">账号设置 · 退出登录<span class="arrow">›</span></div>
+      </div>
+      <div class="tabs4" id="t4"></div>
+      <div id="mineList" style="padding-bottom:24px"></div>
+    </div>
+  </section>
+
+  <div class="mask" id="mLogin">
+    <div class="dialog">
+      <h3>登录后才能继续</h3>
+      <p>发布、评论、收藏、关注、举报需要登录。浏览和去下载不用登录。</p>
+      <div class="acts">
+        <button class="btn" onclick="closeMask('mLogin');show('login')">去登录</button>
+        <button class="btn ghost" onclick="closeMask('mLogin')">先逛逛</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mask" id="mReport"></div>
+  <div class="sheet" id="sheetReport">
+    <div class="sh-head"><b>举报这条内容</b><div class="x" onclick="closeSheet()">✕</div></div>
+    <div id="reasons"></div>
+    <div class="field" style="margin-top:8px"><div class="label">补充说明（选填）</div><textarea id="rpMore" rows="2" maxlength="200" placeholder="不超过 200 字"></textarea></div>
+    <button class="btn" onclick="submitReport()">提交举报</button>
+  </div>
+
+  <div class="mask" id="mDraft">
+    <div class="dialog">
+      <h3>保留草稿？</h3>
+      <p>退出后这次填的内容会留在本机，下次进来可以继续编辑。</p>
+      <div class="acts">
+        <button class="btn" onclick="closeMask('mDraft');show('discover');toast('草稿已保留')">保留草稿</button>
+        <button class="btn ghost" onclick="closeMask('mDraft');clearDraft();show('discover')">不保留</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const GAMES = [
+  {id:1,t:"夜班便利店",d:"在凌晨三点的便利店，给每一个奇怪的客人结账。",tags:["叙事","30 分钟"],by:"阿然",c:["#232323","#4a4a4a"],how:"顾客不会说话，只把要买的东西放在柜台上。你要在打烊前把每一单结完，猜他们真正想要什么。",who:"喜欢慢节奏、靠观察推进的人",store:"Steam"},
+  {id:2,t:"纸船",d:"把一只纸船放进雨里的水沟，看它能漂多远。",tags:["解谜","10 分钟"],by:"小林",c:["#2f3a36","#5d6b62"],how:"拖动画面里的杂物改变水流，纸船碰到石头就停下。船走到尽头会告诉你它看见的街景。",who:"十分钟一局、不想记规则的人",store:"itch.io"},
+  {id:3,t:"第四层",d:"电梯永远停在第四层，每次开门都是同一间屋子。",tags:["生存","20 分钟"],by:"老周",c:["#3a2f2f","#6b5252"],how:"每次进屋，屋里的东西会变一点。找出变了什么，否则灯会灭。",who:"喜欢猜谜和压迫感的人",store:"Steam"},
+  {id:4,t:"合租",d:"两个陌生人在同一间屋子里互相躲着过日子。",tags:["合作","40 分钟"],by:"MOMO",c:["#2b2f3a","#4d566b"],how:"一个人在线，另一个离线。你做的事会在他进来时留下痕迹，靠痕迹沟通。",who:"喜欢异步、不想实时联机的人",store:"Steam"},
+  {id:5,t:"像素邮差",d:"骑车穿过小镇，把信送到没有门牌号的人手里。",tags:["像素","15 分钟"],by:"三土",c:["#33322b","#5e5c4d"],how:"小镇只有一条街，但收信人只描述自己窗外看到的东西。靠描述找门。",who:"喜欢像素风和轻叙事的人",store:"itch.io"},
+  {id:6,t:"楼梯间",d:"八层楼，每层都有人想让你留下。",tags:["动作","25 分钟"],by:"阿然",c:["#2a2a2a","#585858"],how:"往上跑，每一层的门会换成不同的东西。撞到就重来，跑完一层记一次时间。",who:"喜欢短局、重复刷分的人",store:"Steam"},
+  {id:7,t:"回声",d:"在一个只有回声的山谷里找另一个人。",tags:["解谜","12 分钟"],by:"Nana",c:["#2b3336","#4f5f63"],how:"喊一声，回声会从某个方向回来。靠回声的方向判断人在哪里。",who:"戴耳机玩的人",store:"itch.io"},
+  {id:8,t:"雪线",d:"雪崩之后，沿着雪线找回去的路。",tags:["生存","35 分钟"],by:"老周",c:["#31343a","#5b6069"],how:"体温一直在掉。走快会出汗更冷，走慢会冻僵，只能找背风的地方停一会儿。",who:"喜欢资源和节奏取舍的人",store:"Steam"},
+  {id:9,t:"晚班公交",d:"末班车上，每个人的目的地都不一样。",tags:["叙事","18 分钟"],by:"小林",c:["#262a2e","#4b5158"],how:"你要报站。报错一次，有人就下不了车。",who:"喜欢一句话决定的剧情",store:"Steam"},
+  {id:10,t:"井",d:"往井里放绳子，看能放到多深。",tags:["解谜","8 分钟"],by:"三土",c:["#2c2c2a","#575753"],how:"绳子会在某个深度被拉住。拉上来的时候，带上来的东西不一样。",who:"五分钟能玩完的人",store:"itch.io"},
+  {id:11,t:"塔顶",d:"爬到塔顶只要按一个键，但每按一次塔就高一层。",tags:["像素","6 分钟"],by:"MOMO",c:["#2e2b33","#575064"],how:"唯一操作是跳。塔的高度跟着你的次数涨。",who:"只想按一个键的人",store:"itch.io"},
+  {id:12,t:"冬泳",d:"冬天早上六点，跳进湖里，然后回家。",tags:["生存","5 分钟"],by:"Nana",c:["#283033","#4a5a5e"],how:"水温、心跳、呼吸三个条同时在掉。上岸就算赢。",who:"想被冻一下的人",store:"Steam"}
+];
+const TYPES = ["动作","解谜","叙事","生存","合作","像素"];
+const REASONS = ["内容与游戏不符","疑似广告或引流","抄袭或盗用他人内容","含有不适宜内容","商店链接打不开或跳错","其他"];
+
+let state = {logged:false, user:"阿然", feed:0, picked:null, helpful:false};
+let draft = {};
+const $ = id => document.getElementById(id);
+
+function show(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  $('s-'+name).classList.add('on');
+  const b = $('s-'+name).querySelector('.body'); if(b) b.scrollTop = 0;
+}
+let toastTimer;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), 2000);
+}
+
+function pool(){ return GAMES.slice(state.feed*8, state.feed*8+8); }
+function cardHTML(x){
+  return `<div class="cover" style="background:linear-gradient(140deg,${x.c[0]},${x.c[1]})">
+      <span class="tagline">${x.tags[0]} · ${x.tags[1]}</span></div>
+    <div class="meta"><div class="name">${x.t}</div><div class="desc">${x.d}</div>
+      <div class="by"><span>${x.by}</span><span>${x.store}</span></div></div>`;
+}
+function renderFeed(){
+  const list = pool(), g = $('grid');
+  g.innerHTML = '';
+  list.forEach(x=>{
+    const el = document.createElement('div');
+    el.className = 'card'; el.onclick = ()=>openDetail(x.id);
+    el.innerHTML = cardHTML(x);
+    g.appendChild(el);
+  });
+  $('feedEmpty').style.display = list.length ? 'none' : 'flex';
+}
+function reshuffle(){
+  state.feed = (state.feed+1) % 2;
+  renderFeed(); $('feedBody').scrollTop = 0;
+  toast('已换一批，换掉的内容这次不再出现');
+}
+let pulling=false, startY=0;
+const fb = document.getElementById('feedBody');
+fb.addEventListener('touchstart', e=>{ if(fb.scrollTop<=0){pulling=true; startY=e.touches[0].clientY;} });
+fb.addEventListener('touchmove', e=>{ if(pulling && e.touches[0].clientY-startY>70){ pulling=false; reshuffle(); } });
+fb.addEventListener('touchend', ()=>{ pulling=false; });
+fb.addEventListener('scroll', ()=>{
+  if(fb.scrollTop + fb.clientHeight > fb.scrollHeight - 200 && !fb.dataset.loading){
+    fb.dataset.loading='1';
+    setTimeout(()=>{ appendMore(); fb.dataset.loading=''; }, 280);
+  }
+});
+function appendMore(){
+  const g = $('grid');
+  const start = (g.children.length + 3) % GAMES.length;
+  for(let i=0;i<4;i++){
+    const x = GAMES[(start+i)%GAMES.length];
+    const el = document.createElement('div');
+    el.className='card'; el.onclick=()=>openDetail(x.id); el.innerHTML = cardHTML(x);
+    g.appendChild(el);
+  }
+}
+
+let curGame=null, shotIdx=0;
+function openDetail(id){
+  curGame = GAMES.find(g=>g.id===id) || GAMES[0];
+  state.helpful=false; shotIdx=0;
+  $('dtName').textContent=curGame.t;
+  $('dtDesc').textContent=curGame.d;
+  $('dtHow').textContent=curGame.how;
+  $('dtType').textContent=curGame.tags[0];
+  $('dtTime').textContent=curGame.tags[1];
+  $('dtWho').textContent=curGame.who;
+  $('dtStore').textContent=curGame.store;
+  $('helpBtn').classList.remove('done'); $('helpBtn').textContent='有帮助';
+  const track=$('track'); track.innerHTML='';
+  for(let i=1;i<=3;i++){
+    const d=document.createElement('div'); d.className='slide';
+    d.style.background=`linear-gradient(160deg,${curGame.c[0]},${curGame.c[1]})`;
+    d.style.color='#fff'; d.textContent=`截图 ${i} / 3`;
+    track.appendChild(d);
+  }
+  const dots=$('dots'); dots.innerHTML='';
+  for(let i=0;i<3;i++){ const b=document.createElement('i'); if(i===0)b.className='on'; dots.appendChild(b); }
+  track.style.transform='translateX(0)';
+  $('cmts').innerHTML = `
+    <div class="cmt"><div class="avatar"></div><div><div class="who">小周 · 2 天前</div><div class="txt">玩了两遍，第二遍才发现柜台上的东西是能换的。</div></div></div>
+    <div class="cmt"><div class="avatar"></div><div><div class="who">阿树 · 5 天前</div><div class="txt">十分钟一局，适合通勤的时候刷。</div></div></div>`;
+  show('detail');
+}
+$('shots').addEventListener('click', ()=>{
+  shotIdx=(shotIdx+1)%3;
+  $('track').style.transform=`translateX(-${shotIdx*100}%)`;
+  [...$('dots').children].forEach((b,i)=>b.className = i===shotIdx?'on':'');
+});
+function helpful(){
+  if(state.helpful){ toast('同一条内容只记一次'); return; }
+  state.helpful=true;
+  $('helpBtn').classList.add('done'); $('helpBtn').textContent='已标记有帮助';
+  $('helpCount').textContent='1,205 人觉得有帮助';
+  toast('已记录一次有帮助反馈');
+}
+function wantComment(){
+  if(!state.logged){ openMask('mLogin'); return; }
+  toast('评论输入（原型未做输入框，规则见 F9）');
+}
+function goDownload(){
+  toast('正在跳转 ' + (curGame?curGame.store:'应用商店') + '…');
+  setTimeout(()=>toast('已跳转到商店页（原型到此为止）'), 1300);
+}
+
+function goPublish(){
+  if(!state.logged){ openMask('mLogin'); return; }
+  const c=$('chips'); c.innerHTML='';
+  TYPES.forEach(t=>{
+    const b=document.createElement('span'); b.className='chip'; b.textContent=t;
+    b.onclick=()=>b.classList.toggle('sel');
+    c.appendChild(b);
+  });
+  const s=$('slots'); s.innerHTML='';
+  for(let i=0;i<6;i++){
+    const d=document.createElement('div'); d.className='slot'; d.textContent='+';
+    d.onclick=()=>{ d.classList.toggle('filled'); d.textContent = d.classList.contains('filled')?'':'+'; };
+    s.appendChild(d);
+  }
+  if(draft.title){ $('pTitle').value=draft.title; $('pOne').value=draft.one; $('pHow').value=draft.how; }
+  show('publish');
+}
+function submitPublish(){
+  const t=$('pTitle').value.trim(), o=$('pOne').value.trim(), h=$('pHow').value.trim();
+  const ty=[...$('chips').children].some(c=>c.classList.contains('sel'));
+  const tm=$('pTime').value.trim(), w=$('pWho').value.trim(), st=$('pStore').value.trim();
+  if(t.length<4||t.length>30){ toast('标题要 4 至 30 字'); return; }
+  if(!o){ toast('请填写一句话介绍'); return; }
+  if(!h){ toast('请填写玩法说明'); return; }
+  if(!ty){ toast('请至少选一个类型'); return; }
+  if(!tm||!w||!st){ toast('游戏信息还有没填的'); return; }
+  draft={};
+  ['pTitle','pOne','pHow','pTime','pWho','pStore'].forEach(id=>$(id).value='');
+  show('discover'); toast('已提交，进入审核队列');
+}
+function leavePublish(){
+  if($('pTitle').value.trim()){
+    draft={title:$('pTitle').value, one:$('pOne').value, how:$('pHow').value};
+    openMask('mDraft');
+  } else show('discover');
+}
+function clearDraft(){ draft={}; ['pTitle','pOne','pHow'].forEach(id=>$(id).value=''); }
+
+function openMask(id){ $(id).classList.add('on'); }
+function closeMask(id){ $(id).classList.remove('on'); }
+function doLogin(){
+  const p=$('lPhone').value.trim(), w=$('lPwd').value.trim();
+  if(!/^1\d{10}$/.test(p)){ toast('手机号格式不正确'); return; }
+  if(w.length<6){ toast('密码至少 6 位'); return; }
+  state.logged=true; show('discover'); toast('登录成功');
+}
+let codeLeft=0, codeTimer;
+function sendCode(){
+  const p=$('rPhone').value.trim();
+  if(!/^1\d{10}$/.test(p)){ toast('请输入正确的手机号'); return; }
+  if(codeLeft>0){ toast('请稍后再获取'); return; }
+  codeLeft=60; $('codeBtn').disabled=true;
+  const tick=()=>{
+    $('codeBtn').textContent = codeLeft>0 ? `重新获取（${codeLeft}s）` : '获取验证码';
+    if(codeLeft<=0){ clearInterval(codeTimer); $('codeBtn').disabled=false; }
+    codeLeft--;
+  };
+  tick(); codeTimer=setInterval(tick,1000);
+  toast('验证码已发送（原型演示，随便填 6 位）');
+}
+function doRegister(){
+  const p=$('rPhone').value.trim(), c=$('rCode').value.trim(), w=$('rPwd').value.trim();
+  if(!/^1\d{10}$/.test(p)){ toast('手机号格式不正确'); return; }
+  if(c.length!==6){ toast('验证码是 6 位'); return; }
+  if(w.length<6||w.length>16){ toast('密码需 6 至 16 位'); return; }
+  state.logged=true; show('discover'); toast('注册成功，已登录');
+}
+function goMine(){
+  if(!state.logged){ state.logged=true; toast('原型演示：按已登录状态进入'); }
+  renderMine('审核中'); show('mine');
+}
+function renderMine(tab){
+  const t4=$('t4'); t4.innerHTML='';
+  [['审核中',3],['已上架',5],['未通过',1],['已下架',0]].forEach(([n,c])=>{
+    const b=document.createElement('b'); b.textContent=`${n} ${c}`;
+    if(n===tab) b.className='on';
+    b.onclick=()=>renderMine(n);
+    t4.appendChild(b);
+  });
+  const items={
+    '审核中':[['第四层','8 小时前提交 · 审核中'],['井','1 天前提交 · 审核中'],['塔顶','2 天前提交 · 审核中']],
+    '已上架':[['夜班便利店','曝光 1,204 · 点击 96 · 跳转 41'],['楼梯间','曝光 862 · 点击 71 · 跳转 30'],['雪线','曝光 640 · 点击 52 · 跳转 19'],['晚班公交','曝光 512 · 点击 40 · 跳转 12'],['冬泳','曝光 388 · 点击 26 · 跳转 9']],
+    '未通过':[['回声','原因：商店链接打不开，请换一条']],
+    '已下架':[]
+  }[tab]||[];
+  const box=$('mineList');
+  if(!items.length){
+    box.innerHTML='<div class="empty" style="position:static;padding:52px 20px"><div class="big">这一栏是空的</div><div>上架后的内容会出现在这里</div></div>';
+    return;
+  }
+  box.innerHTML = items.map(([n,m])=>`<div class="item"><div class="th"></div><div><div class="t">${n}</div><div class="m">${m}</div></div></div>`).join('');
+}
+function logout(){ state.logged=false; show('discover'); toast('已退出登录'); }
+
+let rpSel=-1;
+function report(){
+  if(!state.logged){ openMask('mLogin'); return; }
+  const box=$('reasons'); box.innerHTML=''; rpSel=-1;
+  REASONS.forEach((r,i)=>{
+    const d=document.createElement('div'); d.className='opt';
+    d.innerHTML=`<span class="dot"></span><span>${r}</span>`;
+    d.onclick=()=>{ rpSel=i; [...box.children].forEach((c,j)=>c.className='opt'+(j===i?' sel':'')); };
+    box.appendChild(d);
+  });
+  $('mReport').classList.add('on'); $('sheetReport').classList.add('on');
+}
+function closeSheet(){ $('mReport').classList.remove('on'); $('sheetReport').classList.remove('on'); }
+function submitReport(){
+  if(rpSel<0){ toast('请选择一个举报原因'); return; }
+  closeSheet(); toast('已提交举报，24 小时内处理');
+}
+document.getElementById('mReport').onclick = closeSheet;
+
+renderFeed();
+</script>
+</body>
+</html>
