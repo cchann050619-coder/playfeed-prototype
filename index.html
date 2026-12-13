@@ -371,7 +371,15 @@ const GAMES = [
   {id:10,t:"井",d:"往井里放绳子，看能放到多深。",tags:["解谜","8 分钟"],by:"三土",c:["#2c2c2a","#575753"],how:"绳子会在某个深度被拉住。拉上来的时候，带上来的东西不一样。",who:"五分钟能玩完的人",store:"itch.io"},
   {id:11,t:"塔顶",d:"爬到塔顶只要按一个键，但每按一次塔就高一层。",tags:["像素","6 分钟"],by:"MOMO",c:["#2e2b33","#575064"],how:"唯一操作是跳。塔的高度跟着你的次数涨。",who:"只想按一个键的人",store:"itch.io"},
   {id:12,t:"冬泳",d:"冬天早上六点，跳进湖里，然后回家。",tags:["生存","5 分钟"],by:"Nana",c:["#283033","#4a5a5e"],how:"水温、心跳、呼吸三个条同时在掉。上岸就算赢。",who:"想被冻一下的人",store:"Steam"}
-];
+,
+  {id:13,t:"三月十七",d:"一个只过这一天的日历，翻过去就回不来。",tags:["叙事","20 分钟"],by:"小林",c:["#2d2f33","#545a63"],how:"每翻一页，屋子里少一样东西。你要在翻完前记住原来的样子。",who:"喜欢时间错位的人",store:"Steam"},
+  {id:14,t:"接线员",d:"接电话，把每一通转到正确的房间。",tags:["解谜","12 分钟"],by:"三土",c:["#2a2d2f","#4f565a"],how:"来电者只报一串数字。转错一次，那间房就没人接了。",who:"喜欢听声音线索的人",store:"itch.io"},
+  {id:15,t:"退潮",d:"海退了，沙上留下别人没带走的东西。",tags:["叙事","18 分钟"],by:"Nana",c:["#283134","#4c5c60"],how:"你只能捡三样。捡完之后，故事按你捡的东西讲。",who:"喜欢选择即结局的人",store:"itch.io"},
+  {id:16,t:"修表",d:"把一只停了的表修到能走，不许多一个零件。",tags:["解谜","25 分钟"],by:"老周",c:["#302c28","#5c554c"],how:"拆开的零件会顺序错乱。你要靠滴答声判断装回去的对不对。",who:"喜欢拆东西再装回去的人",store:"Steam"},
+  {id:17,t:"守夜",d:"在灯塔上守一夜，只负责让灯不灭。",tags:["生存","30 分钟"],by:"阿然",c:["#262b2e","#495055"],how:"油只够烧一次大风。什么时候添油，决定天亮时还有没有船。",who:"喜欢慢节奏和取舍的人",store:"Steam"},
+  {id:18,t:"回声测试",d:"对着机器说一句话，它会还你另一句。",tags:["像素","8 分钟"],by:"MOMO",c:["#2c2a30","#55505f"],how:"机器只会回你刚才说过的话里的三个字。你要用它拼出一句没说过的话。",who:"喜欢文字游戏的人",store:"itch.io"},
+  {id:19,t:"末班地铁",d:"错过末班车以后，站台会变得很长。",tags:["动作","22 分钟"],by:"小林",c:["#272b2d","#4a5153"],how:"一直往前跑，站台会重排。回头看会退回三节车厢。",who:"喜欢压迫感和跑动的人",store:"Steam"},
+  {id:20,t:"信箱",d:"一个不属于你的信箱，每天都有一封给你的信。",tags:["叙事","15 分钟"],by:"三土",c:["#2e2c29","#575248"],how:"信里写的事第二天会发生。你可以选择不回，也可以写一封放进去。",who:"喜欢慢故事的人",store:"itch.io"}];
 const TYPES = ["动作","解谜","叙事","生存","合作","像素"];
 const REASONS = ["内容与游戏不符","疑似广告或引流","抄袭或盗用他人内容","含有不适宜内容","商店链接打不开或跳错","其他"];
 
@@ -411,7 +419,17 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), 1500);
 }
 
-function pool(){ return GAMES.slice(state.feed*8, state.feed*8+8); }
+function shuffle(a){
+  const r = a.slice();
+  for(let i=r.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [r[i],r[j]]=[r[j],r[i]]; }
+  return r;
+}
+// 换一批：优先抽这一屏没出现过的，池子不够才允许重样
+function pool(){
+  const cur = new Set([...document.querySelectorAll('#grid .card')].map(c=>c.dataset.id));
+  const rest = GAMES.filter(g=>!cur.has(String(g.id)));
+  return (rest.length >= 8 ? shuffle(rest) : shuffle(GAMES)).slice(0,8);
+}
 function cardHTML(x){
   return `<div class="cover" style="background:linear-gradient(140deg,${x.c[0]},${x.c[1]})">
       <span class="tagline">${x.tags[0]} · ${x.tags[1]}</span></div>
@@ -436,10 +454,10 @@ function reshuffle(){
   busy = true; ptrState('busy');
   $('feedBody').scrollTop = 0;
   setTimeout(()=>{
-    state.feed = (state.feed+1) % 2;
+    nextIdx = Math.floor(Math.random() * GAMES.length);
     setMore('继续下滑加载更多', false);
     renderFeed(); busy = false; ptrState('idle');
-    toast('已换一批，换掉的内容这次不再出现');
+    toast('已换一批：上一批不会再出现');
   }, 620);
 }
 let pulling=false, startY=0, busy=false;
