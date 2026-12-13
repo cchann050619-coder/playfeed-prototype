@@ -41,6 +41,17 @@
   .search{height:36px;border-radius:18px;background:var(--soft);display:flex;align-items:center;padding:0 14px;color:#a0a0a0;font-size:13px}
   .search .ph{opacity:.9}
 
+  .ptr{height:26px;display:flex;align-items:center;justify-content:center;gap:7px;color:#a8a8a8;font-size:12px;overflow:hidden;transition:height .16s ease,color .16s;cursor:pointer}
+  .ptr .arw{display:inline-block;transition:transform .18s ease}
+  .ptr.ready{height:42px;color:#3d3d3d}
+  .ptr.ready .arw{transform:rotate(180deg)}
+  .ptr.busy{height:42px;color:#3d3d3d}
+  .ptr.busy .arw{animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .more{height:34px;line-height:34px;text-align:center;font-size:11.5px;color:#b9b9b9;cursor:pointer}
+  .more.loading{color:#3d3d3d}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .card{animation:fadeUp .26s ease both}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 14px 90px}
   .card{background:var(--bg);border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column}
   .card:active{transform:scale(.985)}
@@ -152,8 +163,9 @@
     </div>
     <div class="body" id="feedBody">
       <div class="searchrow"><div class="search" onclick="toast('搜索和分类筛选首期不做，位置已经留出来')"><span class="ph">搜索（首期不做）</span></div></div>
-      <div class="pullhint" id="pullhint" onclick="reshuffle()">下拉换一批</div>
+      <div class="ptr" id="ptr" onclick="reshuffle()"><span class="arw" id="ptrArw">↓</span><span id="ptrText">下拉换一批</span></div>
       <div class="grid" id="grid"></div>
+      <div class="more" id="more" onclick="loadMore()">继续下滑加载更多</div>
       <div id="feedEmpty" class="empty" style="display:none">
         <div class="big">这一批刷完了</div>
         <div>下拉换一批，换掉的内容这次不再出现</div>
@@ -353,37 +365,93 @@ function renderFeed(){
   g.innerHTML = '';
   list.forEach(x=>{
     const el = document.createElement('div');
-    el.className = 'card'; el.onclick = ()=>openDetail(x.id);
+    el.className = 'card'; el.dataset.id = x.id; el.onclick = ()=>openDetail(x.id);
     el.innerHTML = cardHTML(x);
     g.appendChild(el);
   });
   $('feedEmpty').style.display = list.length ? 'none' : 'flex';
+  setTimeout(()=>fillScreen(), 30);
 }
 function reshuffle(){
-  state.feed = (state.feed+1) % 2;
-  renderFeed(); $('feedBody').scrollTop = 0;
-  toast('已换一批，换掉的内容这次不再出现');
+  if(busy) return;
+  busy = true; ptrState('busy');
+  $('feedBody').scrollTop = 0;
+  setTimeout(()=>{
+    state.feed = (state.feed+1) % 2; exhausted = false;
+    setMore('继续下滑加载更多', false);
+    renderFeed(); busy = false; ptrState('idle');
+    toast('已换一批，换掉的内容这次不再出现');
+  }, 620);
 }
-let pulling=false, startY=0;
+let pulling=false, startY=0, busy=false, exhausted=false;
 const fb = document.getElementById('feedBody');
-fb.addEventListener('touchstart', e=>{ if(fb.scrollTop<=0){pulling=true; startY=e.touches[0].clientY;} });
-fb.addEventListener('touchmove', e=>{ if(pulling && e.touches[0].clientY-startY>70){ pulling=false; reshuffle(); } });
-fb.addEventListener('touchend', ()=>{ pulling=false; });
-fb.addEventListener('scroll', ()=>{
-  if(fb.scrollTop + fb.clientHeight > fb.scrollHeight - 200 && !fb.dataset.loading){
-    fb.dataset.loading='1';
-    setTimeout(()=>{ appendMore(); fb.dataset.loading=''; }, 280);
+function ptrState(mode){                     // idle | ready | busy
+  const el = $('ptr'), t = $('ptrText');
+  el.className = 'ptr' + (mode==='idle' ? '' : ' ' + mode);
+  t.textContent = mode==='busy' ? '正在换一批…' : (mode==='ready' ? '松开换一批' : '下拉换一批');
+}
+fb.addEventListener('touchstart', e=>{
+  if(busy) return;
+  if(fb.scrollTop<=0){ pulling=true; startY=e.touches[0].clientY; }
+});
+fb.addEventListener('touchmove', e=>{
+  if(!pulling || busy) return;
+  const dy = e.touches[0].clientY - startY;
+  if(dy > 18) ptrState(dy > 80 ? 'ready' : 'idle');
+  if(dy > 80 && fb.scrollTop<=0 && !fb.dataset.armed){ fb.dataset.armed='1'; }
+});
+fb.addEventListener('touchend', ()=>{
+  if(pulling && $('ptr').classList.contains('ready')){ pulling=false; fb.dataset.armed=''; reshuffle(); }
+  else if(pulling){ pulling=false; ptrState('idle'); }
+});
+// 桌面浏览器没有下拉手势，滚轮在顶部继续下拉时也给同样的提示
+fb.addEventListener('wheel', e=>{
+  if(busy || fb.scrollTop>0) return;
+  if(e.deltaY < -12){ ptrState('ready'); clearTimeout(fb._wt); fb._wt=setTimeout(()=>{ if(!busy) ptrState('idle'); }, 900); }
+});
+function setMore(txt, loading){
+  const m = $('more'); m.textContent = txt;
+  m.className = 'more' + (loading ? ' loading' : '');
+}
+function loadMore(){
+  if(busy || exhausted || fb.dataset.loading) return;
+  fb.dataset.loading = '1';
+  setMore('正在加载更多…', true);
+  setTimeout(()=>{
+    appendMore();
+    fb.dataset.loading = '';
+    if(!exhausted) setMore('继续下滑加载更多', false);
+    fillScreen();
+  }, 460);
+}
+// 一屏装不满时自动补，不然没得滑也触发不了加载
+function fillScreen(depth){
+  depth = depth || 0;
+  if(depth > 3 || exhausted) return;
+  if(fb.scrollHeight <= fb.clientHeight + 60 && !fb.dataset.loading){
+    appendMore();
+    setTimeout(()=>fillScreen(depth+1), 60);
   }
+}
+fb.addEventListener('scroll', ()=>{
+  if(busy) return;
+  if(fb.scrollTop + fb.clientHeight > fb.scrollHeight - 160) loadMore();
 });
 function appendMore(){
   const g = $('grid');
-  const start = (g.children.length + 3) % GAMES.length;
-  for(let i=0;i<4;i++){
-    const x = GAMES[(start+i)%GAMES.length];
-    const el = document.createElement('div');
-    el.className='card'; el.onclick=()=>openDetail(x.id); el.innerHTML = cardHTML(x);
-    g.appendChild(el);
+  const shown = new Set([...g.children].map(c=>c.dataset.id));
+  const rest = GAMES.filter(x=>!shown.has(String(x.id)));
+  if(!rest.length){
+    setMore('这一批都刷过了，回到顶部下拉换一批', false);
+    exhausted = true;
+    return;
   }
+  rest.slice(0,4).forEach(x=>{
+    const el = document.createElement('div');
+    el.className='card'; el.dataset.id = x.id;
+    el.onclick=()=>openDetail(x.id); el.innerHTML = cardHTML(x);
+    g.appendChild(el);
+  });
 }
 
 let curGame=null, shotIdx=0;
