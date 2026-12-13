@@ -163,6 +163,13 @@
   .opt.sel .dot{border-color:var(--ink)}
   .opt.sel .dot:after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--ink)}
 
+  .err{border-color:#c0392b !important}
+  .errmsg{color:#c0392b;font-size:11.5px;margin-top:5px}
+  .banner{position:absolute;left:16px;right:16px;top:96px;background:#fbeeea;color:#a03a22;font-size:12.5px;padding:10px 12px;border-radius:10px;z-index:12;display:none}
+  .banner.on{display:block}
+  .sk{background:linear-gradient(90deg,#eee 25%,#f6f6f6 37%,#eee 63%);background-size:400% 100%;animation:sk 1.2s ease infinite;border-radius:14px;height:212px}
+  @keyframes sk{0%{background-position:100% 50%}100%{background-position:0 50%}}
+  .empty .act{margin-top:6px;border:1px solid var(--ink);background:#fff;border-radius:14px;padding:8px 16px;font-size:12.5px;cursor:pointer;color:var(--ink)}
   .toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(8px);background:rgba(20,20,20,.9);color:#fff;font-size:13px;padding:10px 16px;border-radius:10px;opacity:0;transition:.22s;z-index:30;pointer-events:none;max-width:300px;text-align:center;line-height:1.45}
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
@@ -346,6 +353,7 @@
     </div>
   </div>
 
+  <div class="banner" id="netBanner">网络异常，请重试。已填内容保留在这里。</div>
   <div class="toast" id="toast"></div>
 </div>
 
@@ -369,6 +377,7 @@ const REASONS = ["内容与游戏不符","疑似广告或引流","抄袭或盗�
 
 let state = {logged:false, user:"阿然", feed:0, picked:null, helpful:false,
   fav:new Set(), follow:new Set(),
+  netFail:false,
   my:[{t:"夜班便利店",st:"已上架",exp:1204,clk:96,jump:41},
       {t:"楼梯间",st:"已上架",exp:862,clk:71,jump:30},
       {t:"第四层",st:"审核中"},{t:"井",st:"审核中"},
@@ -399,7 +408,7 @@ function show(name){
 let toastTimer;
 function toast(msg){
   const t = $('toast'); t.textContent = msg; t.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), 2000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), 1500);
 }
 
 function pool(){ return GAMES.slice(state.feed*8, state.feed*8+8); }
@@ -420,6 +429,7 @@ function renderFeed(){
   });
   $('feedEmpty').style.display = list.length ? 'none' : 'flex';
   setTimeout(()=>fillScreen(), 30);
+  setTimeout(()=>{ g.querySelectorAll('.skwrap').forEach(e=>e.remove()); }, 480);
 }
 function reshuffle(){
   if(busy) return;
@@ -591,6 +601,7 @@ function closeCom(){ $('mCom').classList.remove('on'); $('sheetCom').classList.r
 function sendCom(){
   const v = $('comText').value.trim();
   if(!v){ toast('评论不能为空'); return; }
+  if(state.netFail){ toast('网络异常，请重试'); return; }
   closeCom();
   const box = $('cmts');
   const el = document.createElement('div');
@@ -623,20 +634,44 @@ function goPublish(){
   if(draft.title){ $('pTitle').value=draft.title; $('pOne').value=draft.one; $('pHow').value=draft.how; }
   show('publish');
 }
+function markErr(id, msg){
+  const el = $(id); if(!el) return;
+  el.classList.add('err');
+  const box = el.parentElement;
+  let m = box.querySelector('.errmsg');
+  if(!m){ m = document.createElement('div'); m.className = 'errmsg'; box.appendChild(m); }
+  m.textContent = msg;
+  el.addEventListener('input', ()=>{ el.classList.remove('err'); m.textContent=''; }, {once:true});
+}
+function clearErrs(){
+  document.querySelectorAll('#s-publish .err').forEach(e=>e.classList.remove('err'));
+  document.querySelectorAll('#s-publish .errmsg').forEach(e=>e.textContent='');
+  $('netBanner').classList.remove('on');
+}
 function submitPublish(){
+  clearErrs();
+  const btn = document.querySelector('#s-publish .bottom-bar button');
   const t=$('pTitle').value.trim(), o=$('pOne').value.trim(), h=$('pHow').value.trim();
   const ty=[...$('chips').children].some(c=>c.classList.contains('sel'));
   const tm=$('pTime').value.trim(), w=$('pWho').value.trim(), st=$('pStore').value.trim();
-  if(t.length<4||t.length>30){ toast('标题要 4 至 30 字'); return; }
-  if(!o){ toast('请填写一句话介绍'); return; }
-  if(!h){ toast('请填写玩法说明'); return; }
+  if(t.length<4||t.length>30){ markErr('pTitle','标题要 4 至 30 字'); toast('标题要 4 至 30 字'); return; }
+  if(!o){ markErr('pOne','一句话介绍不能空'); toast('一句话介绍不能空'); return; }
+  if(!h){ markErr('pHow','玩法说明不能空'); toast('玩法说明不能空'); return; }
   if(!ty){ toast('请至少选一个类型'); return; }
-  if(!tm||!w||!st){ toast('游戏信息还有没填的'); return; }
-  state.my.unshift({t:t, st:'审核中'});
-  draft={}; saveLS();
-  ['pTitle','pOne','pHow','pTime','pWho','pStore'].forEach(id=>$(id).value='');
-  show('discover'); toast('已提交，进入审核队列');
+  if(!tm){ markErr('pTime','时长不能空'); toast('时长不能空'); return; }
+  if(!w){ markErr('pWho','适合谁不能空'); toast('适合谁不能空'); return; }
+  if(!st){ markErr('pStore','商店链接不能空'); toast('商店链接不能空'); return; }
+  btn.disabled = true; btn.textContent = '提交中…';
+  setTimeout(()=>{
+    btn.disabled = false; btn.textContent = '提交审核';
+    if(state.netFail){ $('netBanner').classList.add('on'); toast('网络异常，请重试'); return; }
+    state.my.unshift({t:t, st:'审核中'});
+    draft={}; saveLS();
+    ['pTitle','pOne','pHow','pTime','pWho','pStore'].forEach(id=>$(id).value='');
+    show('discover'); toast('已提交，进入审核队列');
+  }, 520);
 }
+
 function leavePublish(){
   if($('pTitle').value.trim()){
     draft={title:$('pTitle').value, one:$('pOne').value, how:$('pHow').value}; saveLS();
@@ -675,7 +710,7 @@ function doRegister(){
   state.logged=true; show('discover'); toast('注册成功，已登录');
 }
 function goMine(){
-  if(!state.logged){ state.logged=true; toast('原型演示：按已登录状态进入'); }
+  if(!state.logged){ openMask('mLogin'); return; }
   $('meName').textContent = state.user;
   $('meSub').textContent = '发布者 · 已发布 ' + state.my.length + ' 条';
   show('mine');
@@ -744,7 +779,7 @@ function renderStats(box){
 function renderFav(box){
   const list = GAMES.filter(g=>state.fav.has(String(g.id)));
   if(!list.length){
-    box.innerHTML = '<div class="empty" style="position:static;padding:64px 24px"><div class="big">还没有收藏</div><div>在详情页点「收藏」，内容会按收藏时间倒序放在这里</div></div>';
+    box.innerHTML = '<div class="empty" style="position:static;padding:64px 24px"><div class="big">还没有收藏</div><div>在详情页点「收藏」，内容会按收藏时间倒序放在这里</div><button class="act" onclick="show(\'discover\')">去发现页看看</button></div>';
     return;
   }
   list.forEach(g=>{
@@ -757,7 +792,7 @@ function renderFav(box){
 function renderFollow(box){
   const names = [...state.follow];
   if(!names.length){
-    box.innerHTML = '<div class="empty" style="position:static;padding:64px 24px"><div class="big">还没有关注</div><div>在详情页点「关注」，发布者会出现在这里</div></div>';
+    box.innerHTML = '<div class="empty" style="position:static;padding:64px 24px"><div class="big">还没有关注</div><div>在详情页点「关注」，发布者会出现在这里</div><button class="act" onclick="show(\'discover\')">去发现页看看</button></div>';
     return;
   }
   names.forEach(n=>{
@@ -770,9 +805,10 @@ function renderFollow(box){
 }
 function renderSetting(box){
   box.innerHTML = '';
-  [['版本','v1.0'],['原型说明','静态页面 + 前端状态，没有后端；刷新后收藏/关注保留在本机'],['清理本机演示数据','清空收藏、关注和草稿']].forEach(([k,v])=>{
+  [['版本','v1.0'],['模拟网络异常', state.netFail ? '开' : '关'],['原型说明','静态页面 + 前端状态，没有后端；刷新后收藏/关注保留在本机'],['清理本机演示数据','清空收藏、关注和草稿']].forEach(([k,v])=>{
     const row = document.createElement('div'); row.className = 'row';
     row.innerHTML = `${k}<span style="margin-left:auto;color:var(--gray);font-size:12.5px">${v}</span>`;
+    if(k === '模拟网络异常') row.onclick = ()=>{ state.netFail = !state.netFail; renderSetting(box); toast(state.netFail ? '已开启，发布和评论会失败' : '已关闭'); };
     if(k === '清理本机演示数据') row.onclick = ()=>{ state.fav.clear(); state.follow.clear(); draft={}; saveLS(); toast('已清空本机演示数据'); };
     box.appendChild(row);
   });
@@ -841,7 +877,17 @@ const _show = show;
 show = function(name){ _show(name); const b = document.querySelector('#s-' + name + ' .body'); if(b && b._layoutSbar) { setTimeout(b._layoutSbar, 30); } };
 
 loadLS();
-renderFeed();
+// 首次进入先给骨架屏（6.8：加载用骨架屏，不用整页 loading）
+function skeleton(){
+  const g = $('grid');
+  const w = document.createElement('div');
+  w.className = 'skwrap';
+  w.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:10px';
+  w.innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div>';
+  g.appendChild(w);
+}
+skeleton();
+setTimeout(()=>{ renderFeed(); }, 460);
 </script>
 </body>
 </html>
