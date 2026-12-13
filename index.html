@@ -120,7 +120,7 @@
   textarea{resize:none;line-height:1.55}
   .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .slot{aspect-ratio:1/1;border:1px dashed #d0d0ce;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#bdbdbd;font-size:22px;cursor:pointer}
-  .slot.filled{border-style:solid;color:transparent;background:linear-gradient(140deg,#2a2a2a,#565656)}
+  .slot.filled{border-style:solid;border-color:#d8d8d8;color:#fff;background-size:cover;background-position:center;font-size:11px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
   .hint{font-size:11.5px;color:var(--gray);margin-top:6px}
   .chips{display:flex;flex-wrap:wrap;gap:7px}
   .chip{border:1px solid var(--line);border-radius:14px;padding:7px 12px;font-size:12.5px;color:var(--ink2);cursor:pointer;background:#fff}
@@ -253,6 +253,7 @@
 
         <div class="label" style="font-size:14px;color:var(--ink);margin:20px 0 10px">截图（1 至 6 张）</div>
         <div class="slots" id="slots"></div>
+        <input type="file" id="shotFile" accept="image/*" multiple style="display:none" onchange="onShots(this)">
         <div class="hint">jpg / png / webp，单张不超过 5MB</div>
 
         <div class="label" style="font-size:14px;color:var(--ink);margin:20px 0 10px">游戏信息</div>
@@ -393,6 +394,7 @@ const REASONS = ["内容与游戏不符","疑似广告或引流","抄袭或盗�
 let state = {logged:false, user:"阿然", feed:0, picked:null, helpful:false,
   fav:new Set(), follow:new Set(),
   netFail:false,
+  shots:[],
   my:[{t:"夜班便利店",st:"已上架",exp:1204,clk:96,jump:41},
       {t:"楼梯间",st:"已上架",exp:862,clk:71,jump:30},
       {t:"第四层",st:"审核中"},{t:"井",st:"审核中"},
@@ -642,22 +644,65 @@ function goDownload(){
   setTimeout(()=>toast('已跳转到商店页（原型到此为止）'), 1300);
 }
 
+function renderChips(){
+  const box = $('chips'); box.innerHTML = '';
+  TYPES.forEach(t=>{
+    const b = document.createElement('div');
+    b.className = 'chip'; b.textContent = t;
+    b.onclick = ()=>{ b.classList.toggle('sel'); };
+    box.appendChild(b);
+  });
+}
 function goPublish(){
   if(!state.logged){ openMask('mLogin'); return; }
-  const c=$('chips'); c.innerHTML='';
-  TYPES.forEach(t=>{
-    const b=document.createElement('span'); b.className='chip'; b.textContent=t;
-    b.onclick=()=>b.classList.toggle('sel');
-    c.appendChild(b);
-  });
-  const s=$('slots'); s.innerHTML='';
+  if(draft.title){
+    $('pTitle').value = draft.title; $('pOne').value = draft.one || ''; $('pHow').value = draft.how || '';
+    toast('已恢复上次没发完的草稿');
+  }
+  renderChips(); shotSel = -1; renderSlots();
+  show('publish');
+}
+
+let shotSel = -1;
+function renderSlots(){
+  const s = $('slots'); s.innerHTML = '';
   for(let i=0;i<6;i++){
-    const d=document.createElement('div'); d.className='slot'; d.textContent='+';
-    d.onclick=()=>{ d.classList.toggle('filled'); d.textContent = d.classList.contains('filled')?'':'+'; };
+    const d = document.createElement('div');
+    d.className = 'slot' + (state.shots[i] ? ' filled' : '');
+    if(state.shots[i]){
+      d.style.backgroundImage = 'url(' + state.shots[i] + ')';
+      if(shotSel === i) d.style.outline = '2px solid #2a2a2a';
+      const del = document.createElement('span');
+      del.textContent = '×';
+      del.style.cssText = 'position:absolute;right:5px;bottom:3px;width:20px;height:20px;border-radius:50%;'
+        + 'background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:19px;text-align:center';
+      del.onclick = ev=>{ ev.stopPropagation(); state.shots.splice(i,1); shotSel = -1; renderSlots(); toast('已删除这张截图'); };
+      d.style.position = 'relative';
+      d.appendChild(del);
+      d.onclick = ()=>{
+        if(shotSel === -1){ shotSel = i; renderSlots(); toast('已选中，再点另一张可交换位置'); }
+        else if(shotSel === i){ shotSel = -1; renderSlots(); }
+        else { const t = state.shots[shotSel]; state.shots[shotSel] = state.shots[i]; state.shots[i] = t;
+               shotSel = -1; renderSlots(); toast('已交换位置'); }
+      };
+    } else {
+      d.textContent = '+';
+      d.onclick = ()=>{ if(state.shots.length >= 6){ toast('最多 6 张'); return; } $('shotFile').click(); };
+    }
     s.appendChild(d);
   }
-  if(draft.title){ $('pTitle').value=draft.title; $('pOne').value=draft.one; $('pHow').value=draft.how; }
-  show('publish');
+}
+function onShots(input){
+  const files = [...input.files].slice(0, 6 - state.shots.length);
+  if(!files.length){ input.value=''; return; }
+  let left = files.length;
+  files.forEach(f=>{
+    if(f.size > 5 * 1024 * 1024){ toast('单张不能超过 5MB'); left--; return; }
+    const r = new FileReader();
+    r.onload = e=>{ state.shots.push(e.target.result); if(--left === 0){ renderSlots(); } };
+    r.readAsDataURL(f);
+  });
+  input.value = '';
 }
 function markErr(id, msg){
   const el = $(id); if(!el) return;
@@ -686,11 +731,12 @@ function submitPublish(){
   if(!tm){ markErr('pTime','时长不能空'); toast('时长不能空'); return; }
   if(!w){ markErr('pWho','适合谁不能空'); toast('适合谁不能空'); return; }
   if(!st){ markErr('pStore','商店链接不能空'); toast('商店链接不能空'); return; }
+  if(!state.shots.length){ toast('至少选 1 张截图'); return; }
   btn.disabled = true; btn.textContent = '提交中…';
   setTimeout(()=>{
     btn.disabled = false; btn.textContent = '提交审核';
     if(state.netFail){ $('netBanner').classList.add('on'); toast('网络异常，请重试'); return; }
-    state.my.unshift({t:t, st:'审核中'});
+    state.my.unshift({t:t, st:'审核中'}); state.shots = []; renderSlots();
     draft={}; saveLS();
     ['pTitle','pOne','pHow','pTime','pWho','pStore'].forEach(id=>$(id).value='');
     show('discover'); toast('已提交，进入审核队列');
