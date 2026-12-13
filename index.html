@@ -41,6 +41,9 @@
   .search{height:36px;border-radius:18px;background:var(--soft);display:flex;align-items:center;padding:0 14px;color:#a0a0a0;font-size:13px}
   .search .ph{opacity:.9}
 
+  .sbar{position:absolute;right:4px;width:3px;opacity:0;transition:opacity .28s ease;pointer-events:none;z-index:7}
+  .sbar.on{opacity:1}
+  .sbar i{position:absolute;right:0;width:3px;border-radius:2px;background:rgba(0,0,0,.26)}
   .ptr{height:26px;display:flex;align-items:center;justify-content:center;gap:7px;color:#a8a8a8;font-size:12px;overflow:hidden;transition:height .16s ease,color .16s;cursor:pointer}
   .ptr .arw{display:inline-block;transition:transform .18s ease}
   .ptr.ready{height:42px;color:#3d3d3d}
@@ -377,13 +380,13 @@ function reshuffle(){
   busy = true; ptrState('busy');
   $('feedBody').scrollTop = 0;
   setTimeout(()=>{
-    state.feed = (state.feed+1) % 2; exhausted = false;
+    state.feed = (state.feed+1) % 2;
     setMore('继续下滑加载更多', false);
     renderFeed(); busy = false; ptrState('idle');
     toast('已换一批，换掉的内容这次不再出现');
   }, 620);
 }
-let pulling=false, startY=0, busy=false, exhausted=false;
+let pulling=false, startY=0, busy=false;
 const fb = document.getElementById('feedBody');
 function ptrState(mode){                     // idle | ready | busy
   const el = $('ptr'), t = $('ptrText');
@@ -414,20 +417,20 @@ function setMore(txt, loading){
   m.className = 'more' + (loading ? ' loading' : '');
 }
 function loadMore(){
-  if(busy || exhausted || fb.dataset.loading) return;
+  if(busy || fb.dataset.loading) return;
   fb.dataset.loading = '1';
   setMore('正在加载更多…', true);
   setTimeout(()=>{
     appendMore();
     fb.dataset.loading = '';
-    if(!exhausted) setMore('继续下滑加载更多', false);
+    setMore('继续下滑加载更多', false);
     fillScreen();
   }, 460);
 }
 // 一屏装不满时自动补，不然没得滑也触发不了加载
 function fillScreen(depth){
   depth = depth || 0;
-  if(depth > 3 || exhausted) return;
+  if(depth > 3) return;
   if(fb.scrollHeight <= fb.clientHeight + 60 && !fb.dataset.loading){
     appendMore();
     setTimeout(()=>fillScreen(depth+1), 60);
@@ -437,16 +440,22 @@ fb.addEventListener('scroll', ()=>{
   if(busy) return;
   if(fb.scrollTop + fb.clientHeight > fb.scrollHeight - 160) loadMore();
 });
+let nextIdx = 8;          // 初始 8 条之后从第 9 条接着来，刷完再从头循环
 function appendMore(){
   const g = $('grid');
   const shown = new Set([...g.children].map(c=>c.dataset.id));
-  const rest = GAMES.filter(x=>!shown.has(String(x.id)));
-  if(!rest.length){
-    setMore('这一批都刷过了，回到顶部下拉换一批', false);
-    exhausted = true;
-    return;
+  const picked = [];
+  let tries = 0;
+  while(picked.length < 4 && tries < GAMES.length){
+    const x = GAMES[nextIdx % GAMES.length];
+    nextIdx++; tries++;
+    if(shown.has(String(x.id))) continue;   // 眼前这一屏里不重复
+    shown.add(String(x.id)); picked.push(x);
   }
-  rest.slice(0,4).forEach(x=>{
+  if(!picked.length){                        // 12 条都已在屏上，允许循环
+    for(let i=0;i<4;i++){ picked.push(GAMES[nextIdx % GAMES.length]); nextIdx++; }
+  }
+  picked.forEach(x=>{
     const el = document.createElement('div');
     el.className='card'; el.dataset.id = x.id;
     el.onclick=()=>openDetail(x.id); el.innerHTML = cardHTML(x);
@@ -629,6 +638,46 @@ function submitReport(){
   closeSheet(); toast('已提交举报，24 小时内处理');
 }
 document.getElementById('mReport').onclick = closeSheet;
+
+// ---------- 只在滑动时出现的右侧滑条 ----------
+function attachSbar(body){
+  if(body.dataset.sbar) return;
+  body.dataset.sbar = '1';
+  const bar = document.createElement('div');
+  bar.className = 'sbar';
+  const th = document.createElement('i');
+  bar.appendChild(th);
+  (body.closest('.screen') || document.getElementById('phone')).appendChild(bar);
+  let timer = null;
+  function layout(){
+    if(body.clientHeight === 0) return;
+    const track = body.clientHeight - 20;
+    bar.style.top = (body.offsetTop + 10) + 'px';
+    bar.style.height = track + 'px';
+    const ratio = body.clientHeight / body.scrollHeight;
+    const h = Math.max(26, Math.round(track * ratio));
+    const maxScroll = Math.max(1, body.scrollHeight - body.clientHeight);
+    const y = Math.round((track - h) * (body.scrollTop / maxScroll));
+    th.style.height = h + 'px';
+    th.style.top = y + 'px';
+    bar.style.display = body.scrollHeight > body.clientHeight + 4 ? 'block' : 'none';
+  }
+  function flash(){
+    layout(); bar.classList.add('on');
+    clearTimeout(timer);
+    timer = setTimeout(()=>bar.classList.remove('on'), 620);
+  }
+  body.addEventListener('scroll', flash, {passive:true});
+  body.addEventListener('touchmove', flash, {passive:true});
+  body.addEventListener('mouseenter', layout);
+  new ResizeObserver(layout).observe(body);
+  body._flashSbar = flash;
+  body._layoutSbar = layout;
+}
+document.querySelectorAll('.body').forEach(attachSbar);
+// 换屏后重算（隐藏的屏 clientHeight 为 0）
+const _show = show;
+show = function(name){ _show(name); const b = document.querySelector('#s-' + name + ' .body'); if(b && b._layoutSbar) { setTimeout(b._layoutSbar, 30); } };
 
 renderFeed();
 </script>
