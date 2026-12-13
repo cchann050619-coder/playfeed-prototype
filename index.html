@@ -285,6 +285,15 @@
     <button class="btn" onclick="submitReport()">提交举报</button>
   </div>
 
+  <div class="mask" id="mCom"></div>
+  <div class="sheet" id="sheetCom">
+    <div class="sh-head"><b>写评论</b><div class="x" onclick="closeCom()">✕</div></div>
+    <textarea id="comText" rows="3" maxlength="200" placeholder="不超过 200 字，说点具体的"></textarea>
+    <div style="display:flex;gap:9px;margin-top:12px">
+      <button class="btn ghost" style="flex:0 0 96px" onclick="closeCom()">取消</button>
+      <button class="btn" onclick="sendCom()">发送</button>
+    </div>
+  </div>
   <div class="mask" id="mDraft">
     <div class="dialog">
       <h3>保留草稿？</h3>
@@ -418,8 +427,23 @@ function helpful(){
 }
 function wantComment(){
   if(!state.logged){ openMask('mLogin'); return; }
-  toast('评论输入（原型未做输入框，规则见 F9）');
+  $('comText').value = '';
+  $('mCom').classList.add('on'); $('sheetCom').classList.add('on');
 }
+function closeCom(){ $('mCom').classList.remove('on'); $('sheetCom').classList.remove('on'); }
+function sendCom(){
+  const v = $('comText').value.trim();
+  if(!v){ toast('评论不能为空'); return; }
+  closeCom();
+  const box = $('cmts');
+  const el = document.createElement('div');
+  el.className = 'cmt';
+  el.innerHTML = '<div class="avatar"></div><div><div class="who">阿然 · 刚刚</div><div class="txt"></div></div>';
+  el.querySelector('.txt').textContent = v;
+  box.insertBefore(el, box.firstChild);
+  toast('评论已发送');
+}
+document.getElementById('mCom').onclick = closeCom;
 function goDownload(){
   toast('正在跳转 ' + (curGame?curGame.store:'应用商店') + '…');
   setTimeout(()=>toast('已跳转到商店页（原型到此为止）'), 1300);
